@@ -1,0 +1,623 @@
+@baseUrl = http://localhost:3443
+@studentId = REPLACE_WITH_REAL_ID_AFTER_CREATE
+@renderUrl = https://REPLACE-WITH-YOUR-RENDER-URL.onrender.com
+# NOTE: Send "TEST 1 - Generate JWT" (Worksheet 5 section) FIRST.
+# @studentId is only for the Worksheet 4 section. Worksheet 5 tests (5b, 5c, C2-C4) get the _id automatically from TEST 5.
+# All student requests below use {{demoToken.response.body.token}}.
+# Worksheet 7 sections use their own tokens (w7Token, w7StudentToken, renderToken). Set @renderUrl above before the Render tests.
+
+### ===================== EARLIER TESTS (BOOKS) =====================
+
+### Get all books
+GET {{baseUrl}}/books
+
+### Get a specific book
+GET {{baseUrl}}/books/1
+
+### Add a new book
+POST {{baseUrl}}/books
+Content-Type: application/json
+
+{
+  "title": "Noli Me Mae",
+  "author": "Jose Rizal",
+  "category": "Fiction",
+  "year": 1887,
+  "availability": true
+}
+
+### Update a book
+PUT {{baseUrl}}/books/1
+Content-Type: application/json
+
+{
+  "availability": false
+}
+
+### Delete a book
+DELETE {{baseUrl}}/books/3
+
+### Bonus: homepage / authors / about / contact
+GET {{baseUrl}}/
+###
+GET {{baseUrl}}/authors
+###
+GET {{baseUrl}}/about
+###
+GET {{baseUrl}}/contact
+
+### TEST 1 - No auth header (expect 401 Unauthorized)
+GET {{baseUrl}}/books
+
+### TEST 2 - Has token but wrong role (expect 403 Forbidden)
+GET {{baseUrl}}/books
+Authorization: Bearer 12345
+x-user-role: Student
+
+### TEST 3 - Correct token and role (expect 200 OK)
+GET {{baseUrl}}/books
+Authorization: Bearer 12345
+x-user-role: Faculty
+
+### TEST 4 - Error handling test (expect 500 with "Test Error")
+GET {{baseUrl}}/test-error
+
+### TEST 5 - Books view page (EJS, public)
+GET {{baseUrl}}/books/view
+
+### TEST 6 - Dashboard, no auth header (expect 200 OK, auth removed from dashboard)
+GET {{baseUrl}}/dashboard
+
+### TEST 7 - Dashboard, wrong role (expect 200 OK, auth removed from dashboard)
+GET {{baseUrl}}/dashboard
+Authorization: Bearer 12345
+x-user-role: Student
+
+### TEST 8 - Dashboard, correct token and role (expect 200 OK + rendered HTML)
+GET {{baseUrl}}/dashboard
+Authorization: Bearer 12345
+x-user-role: Faculty
+
+### ===================== WORKSHEET 4 (STUDENTS + MONGODB) =====================
+
+### DB check (expect 200, connected: true)
+GET {{baseUrl}}/test-db
+
+### 1 Create a student (expect 201)
+POST {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+Content-Type: application/json
+
+{
+  "studentId": "2026-00001",
+  "name": "Juan Dela Cruz",
+  "email": "juan.delacruz@example.com",
+  "course": "BSIT",
+  "year": 1,
+  "section": "BSIT-1A",
+  "contactNumber": "09123456789"
+}
+
+### 2 Read all students (expect 200)
+GET {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+
+### 3 Read one student (expect 200)
+GET {{baseUrl}}/students/{{studentId}}
+Authorization: Bearer {{demoToken.response.body.token}}
+
+### 4 Update the student (expect 200, year: 2)
+PUT {{baseUrl}}/students/{{studentId}}
+Authorization: Bearer {{demoToken.response.body.token}}
+Content-Type: application/json
+
+{
+  "studentId": "2026-00011",
+  "name": "Juan Dela Cruz Updated",
+  "email": "juan.updated@example.com",
+  "course": "BSIT",
+  "year": 2,
+  "section": "BSIT-2A",
+  "contactNumber": "09987654321"
+}
+
+### 5 Duplicate email, send BEFORE deleting (expect 409)
+POST {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+Content-Type: application/json
+
+{
+  "studentId": "2026-00012",
+  "name": "Another Student",
+  "email": "juan.updated@example.com",
+  "course": "BSIT",
+  "year": 1,
+  "section": "BSIT-1B",
+  "contactNumber": "09111111111"
+}
+
+### 6 Invalid request body (expect 400 with Joi errors)
+POST {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+Content-Type: application/json
+
+{
+  "name": "",
+  "email": "not-an-email",
+  "course": "",
+  "year": 10
+}
+
+### 7 Invalid ID format (expect 400)
+GET {{baseUrl}}/students/not-a-valid-id
+Authorization: Bearer {{demoToken.response.body.token}}
+
+### ===================== FINAL CHALLENGE TESTS (send BEFORE deleting) =====================
+
+### FC1 Missing studentId (expect 400)
+POST {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+Content-Type: application/json
+
+{
+  "name": "No Student ID",
+  "email": "noid@example.com",
+  "course": "BSIT",
+  "year": 1,
+  "section": "BSIT-1A",
+  "contactNumber": "09222222222"
+}
+
+### FC2 Duplicate studentId (expect 409)
+POST {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+Content-Type: application/json
+
+{
+  "studentId": "2026-00011",
+  "name": "Duplicate ID",
+  "email": "dupid@example.com",
+  "course": "BSIT",
+  "year": 1,
+  "section": "BSIT-1A",
+  "contactNumber": "09333333333"
+}
+
+### FC3 Invalid email (expect 400)
+POST {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+Content-Type: application/json
+
+{
+  "studentId": "2026-00013",
+  "name": "Bad Email",
+  "email": "not-an-email",
+  "course": "BSIT",
+  "year": 1,
+  "section": "BSIT-1A",
+  "contactNumber": "09444444444"
+}
+
+### FC4 Invalid year (expect 400)
+POST {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+Content-Type: application/json
+
+{
+  "studentId": "2026-00014",
+  "name": "Bad Year",
+  "email": "badyear@example.com",
+  "course": "BSIT",
+  "year": 10,
+  "section": "BSIT-1A",
+  "contactNumber": "09555555555"
+}
+
+### FC5 Invalid contact number (expect 400)
+POST {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+Content-Type: application/json
+
+{
+  "studentId": "2026-00015",
+  "name": "Bad Contact",
+  "email": "badcontact@example.com",
+  "course": "BSIT",
+  "year": 1,
+  "section": "BSIT-1A",
+  "contactNumber": "12345"
+}
+
+### 8 Delete the created record (expect 200)
+DELETE {{baseUrl}}/students/{{studentId}}
+Authorization: Bearer {{demoToken.response.body.token}}
+
+### 9 Confirm the record no longer exists (expect 404)
+GET {{baseUrl}}/students/{{studentId}}
+Authorization: Bearer {{demoToken.response.body.token}}
+
+### 10 Delete the same ID again (expect 404)
+DELETE {{baseUrl}}/students/{{studentId}}
+Authorization: Bearer {{demoToken.response.body.token}}
+
+### 11 Students EJS page (expect 200, HTML)
+GET {{baseUrl}}/students/view
+
+### ===================== WORKSHEET 5 (JWT, HELMET, RATE LIMIT) =====================
+### Send TEST 1 first. The other student requests above reuse this token.
+
+### TEST 1 - Generate JWT (expect 200 + token)
+# @name demoToken
+POST {{baseUrl}}/auth/demo-token
+
+### TEST 2 - No token (expect 401 "Access denied. No token provided.")
+GET {{baseUrl}}/students
+
+### TEST 3 - Invalid token (expect 401 "Invalid or expired token.")
+GET {{baseUrl}}/students
+Authorization: Bearer this-is-an-invalid-token
+
+### TEST 4 - Valid token (expect 200 + students)
+GET {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+
+### TEST 5 - Protected CRUD, create (expect 201). The _id is saved automatically for 5b, 5c, C2, C3, C4.
+### studentId and email are random on every send, so you can resend this anytime (no more 409).
+# @name createStudent
+POST {{baseUrl}}/students
+Content-Type: application/json
+Authorization: Bearer {{demoToken.response.body.token}}
+
+{
+  "studentId": "2026-{{$randomInt 10000 99999}}",
+  "name": "Maria Santos",
+  "email": "maria.{{$timestamp}}@example.com",
+  "course": "BSIT",
+  "year": 3,
+  "section": "BSIT-3A",
+  "contactNumber": "09171234567"
+}
+
+### TEST 5b - Read one (expect 200). Send TEST 5 first
+GET {{baseUrl}}/students/{{createStudent.response.body.student._id}}
+Authorization: Bearer {{demoToken.response.body.token}}
+
+### TEST 5c - Update (expect 200, year becomes 4). Send TEST 5 first
+PUT {{baseUrl}}/students/{{createStudent.response.body.student._id}}
+Content-Type: application/json
+Authorization: Bearer {{demoToken.response.body.token}}
+
+{
+  "studentId": "{{createStudent.response.body.student.studentId}}",
+  "name": "Maria Santos Updated",
+  "email": "{{createStudent.response.body.student.email}}",
+  "course": "BSIT",
+  "year": 4,
+  "section": "BSIT-4A",
+  "contactNumber": "09171234567"
+}
+
+### TEST 6 - Helmet headers: check X-Content-Type-Options, X-Frame-Options, Strict-Transport-Security in the response
+GET {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+
+### TEST 7 - Rate limit: set windowMs: 60 * 1000 and limit: 5 in app.js, restart, send this 6+ times within 1 minute (expect 429), then restore 15 * 60 * 1000 and 100
+GET {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+
+### ===================== CHALLENGE (ROLE-BASED) =====================
+
+### C1 - Get NON-admin token
+# @name studentToken
+POST {{baseUrl}}/auth/demo-token
+Content-Type: application/json
+
+{
+  "role": "student"
+}
+
+### C2 - Delete with student token (expect 403 Forbidden). Uses the _id from TEST 5
+DELETE {{baseUrl}}/students/{{createStudent.response.body.student._id}}
+Authorization: Bearer {{studentToken.response.body.token}}
+
+### C3 - Delete with NO token (expect 401)
+DELETE {{baseUrl}}/students/{{createStudent.response.body.student._id}}
+
+### C4 - Delete with admin token (expect 200). Send C2 and C3 first
+DELETE {{baseUrl}}/students/{{createStudent.response.body.student._id}}
+Authorization: Bearer {{demoToken.response.body.token}}
+
+
+### ===================== WORKSHEET 6 (CACHING, COMPRESSION, HEALTH) =====================
+### Paste this at the END of test.http. Send W5 "TEST 1 - Generate JWT" first.
+
+### W6-1 Health check (expect 200, no token needed)
+GET {{baseUrl}}/health
+
+### W6-2 Read all students: use for baseline, cache hits, and compression headers
+### (check the response headers for Content-Encoding: gzip)
+GET {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+Accept-Encoding: gzip
+
+### W6-3 Create a student (expect 201, clears the cache). Random studentId and email.
+# @name cacheStudent
+POST {{baseUrl}}/students
+Content-Type: application/json
+Authorization: Bearer {{demoToken.response.body.token}}
+
+{
+  "studentId": "2026-{{$randomInt 10000 99999}}",
+  "name": "Cache Test",
+  "email": "cache.{{$timestamp}}@example.com",
+  "course": "BSIT",
+  "year": 1,
+  "section": "BSIT-1A",
+  "contactNumber": "09181234567"
+}
+
+### W6-4 Read all again (expect "Cache Test" in the list: proves invalidation after create)
+GET {{baseUrl}}/students
+Authorization: Bearer {{demoToken.response.body.token}}
+Accept-Encoding: gzip
+
+### W6-5 Update the student (expect 200, clears the cache). Then send W6-2.
+PUT {{baseUrl}}/students/{{cacheStudent.response.body.student._id}}
+Content-Type: application/json
+Authorization: Bearer {{demoToken.response.body.token}}
+
+{
+  "studentId": "{{cacheStudent.response.body.student.studentId}}",
+  "name": "Cache Test Updated",
+  "email": "{{cacheStudent.response.body.student.email}}",
+  "course": "BSIT",
+  "year": 2,
+  "section": "BSIT-2A",
+  "contactNumber": "09181234567"
+}
+
+### W6-6 Delete the student (admin token, expect 200, clears the cache). Then send W6-2.
+DELETE {{baseUrl}}/students/{{cacheStudent.response.body.student._id}}
+Authorization: Bearer {{demoToken.response.body.token}}
+
+
+### ===================== WORKSHEET 7 (FULL TEST, LOCAL) =====================
+### Run in order, ONE request at a time. Server must be running with: node app.js
+### Do not set NODE_ENV locally. Keep ENABLE_DEMO_TOKEN=true in your local .env.
+### If you get 429 from repeated testing, restart the server (counter and cache are in memory).
+
+### W7-1 Server startup: no request. Screenshot the terminal showing
+### "MongoDB Atlas connected successfully!", "Database: student_management" and "Server running at ..."
+
+### W7-2 MongoDB connection (expect 200, connected: true)
+GET {{baseUrl}}/test-db
+
+### W7-3 Health check (expect 200, no token needed)
+GET {{baseUrl}}/health
+
+### W7-4 Missing JWT (expect 401 "Access denied. No token provided.")
+GET {{baseUrl}}/students
+
+### W7-5 Invalid JWT (expect 401 "Invalid or expired token.")
+GET {{baseUrl}}/students
+Authorization: Bearer this-is-an-invalid-token
+
+### W7-6 Generate ADMIN token (expect 200 + token). Send this before W7-7 onward.
+# @name w7Token
+POST {{baseUrl}}/auth/demo-token
+
+### W7-7 Valid JWT: read all students (expect 200)
+GET {{baseUrl}}/students
+Authorization: Bearer {{w7Token.response.body.token}}
+
+### W7-8 Create student (expect 201). Random studentId and email, so it is safe to resend.
+# @name w7Student
+POST {{baseUrl}}/students
+Content-Type: application/json
+Authorization: Bearer {{w7Token.response.body.token}}
+
+{
+  "studentId": "2026-{{$randomInt 10000 99999}}",
+  "name": "Final Test Student",
+  "email": "final.{{$timestamp}}@example.com",
+  "course": "BSIT",
+  "year": 4,
+  "section": "BSIT-4A",
+  "contactNumber": "09171234567"
+}
+
+### W7-9 Read one student (expect 200). Send W7-8 first.
+GET {{baseUrl}}/students/{{w7Student.response.body.student._id}}
+Authorization: Bearer {{w7Token.response.body.token}}
+
+### W7-10 Update student (expect 200, name "Final Test Student Updated", year 3)
+PUT {{baseUrl}}/students/{{w7Student.response.body.student._id}}
+Content-Type: application/json
+Authorization: Bearer {{w7Token.response.body.token}}
+
+{
+  "studentId": "{{w7Student.response.body.student.studentId}}",
+  "name": "Final Test Student Updated",
+  "email": "{{w7Student.response.body.student.email}}",
+  "course": "BSIT",
+  "year": 3,
+  "section": "BSIT-3A",
+  "contactNumber": "09171234567"
+}
+
+### W7-11 Invalid student data (expect 400 "Validation failed" + Joi errors)
+POST {{baseUrl}}/students
+Content-Type: application/json
+Authorization: Bearer {{w7Token.response.body.token}}
+
+{
+  "name": "",
+  "email": "not-an-email",
+  "course": "",
+  "year": 10
+}
+
+### W7-12 Wrong studentId and contactNumber format (expect 400, errors for both fields)
+POST {{baseUrl}}/students
+Content-Type: application/json
+Authorization: Bearer {{w7Token.response.body.token}}
+
+{
+  "studentId": "12345",
+  "name": "Bad Format",
+  "email": "badformat.{{$timestamp}}@example.com",
+  "course": "BSIT",
+  "year": 1,
+  "section": "BSIT-1A",
+  "contactNumber": "12345"
+}
+
+### W7-13 Duplicate email (expect 409). Send W7-8 first. Different studentId, same email as W7-8.
+POST {{baseUrl}}/students
+Content-Type: application/json
+Authorization: Bearer {{w7Token.response.body.token}}
+
+{
+  "studentId": "2026-{{$randomInt 10000 99999}}",
+  "name": "Duplicate Email",
+  "email": "{{w7Student.response.body.student.email}}",
+  "course": "BSIT",
+  "year": 1,
+  "section": "BSIT-1A",
+  "contactNumber": "09181234567"
+}
+
+### W7-14 Invalid ID format (expect 400 "Invalid student ID")
+GET {{baseUrl}}/students/not-a-valid-id
+Authorization: Bearer {{w7Token.response.body.token}}
+
+### W7-15 Valid ID format but no such record (expect 404 "Student not found")
+GET {{baseUrl}}/students/000000000000000000000000
+Authorization: Bearer {{w7Token.response.body.token}}
+
+### W7-16 Cache invalidation (expect 200, the student from W7-8/W7-10 appears in the list).
+### Send W7-7 (fills cache), then W7-8 (create clears cache), then this.
+GET {{baseUrl}}/students
+Authorization: Bearer {{w7Token.response.body.token}}
+
+### W7-17 Compression (expect Content-Encoding: gzip in the response headers).
+### Needs a response of about 1 KB or more (around 4 or more students). Smaller responses are not compressed.
+GET {{baseUrl}}/students
+Authorization: Bearer {{w7Token.response.body.token}}
+Accept-Encoding: gzip
+
+### W7-18 Caching: send this 3 times within 60 seconds and compare the response times
+### (the 2nd and 3rd should be served from the cache)
+GET {{baseUrl}}/students
+Authorization: Bearer {{w7Token.response.body.token}}
+
+### W7-19 Generate NON-admin token (expect 200 + token)
+# @name w7StudentToken
+POST {{baseUrl}}/auth/demo-token
+Content-Type: application/json
+
+{
+  "role": "student"
+}
+
+### W7-20 Delete with NON-admin token (expect 403 "Forbidden. Admin access only.")
+DELETE {{baseUrl}}/students/{{w7Student.response.body.student._id}}
+Authorization: Bearer {{w7StudentToken.response.body.token}}
+
+### W7-21 Delete with NO token (expect 401)
+DELETE {{baseUrl}}/students/{{w7Student.response.body.student._id}}
+
+### W7-22 Delete with ADMIN token (expect 200 "Student deleted successfully")
+DELETE {{baseUrl}}/students/{{w7Student.response.body.student._id}}
+Authorization: Bearer {{w7Token.response.body.token}}
+
+### W7-23 Read the deleted student (expect 404 "Student not found")
+GET {{baseUrl}}/students/{{w7Student.response.body.student._id}}
+Authorization: Bearer {{w7Token.response.body.token}}
+
+### W7-24 Helmet headers: in the response headers look for X-Content-Type-Options,
+### X-Frame-Options and Strict-Transport-Security
+GET {{baseUrl}}/students
+Authorization: Bearer {{w7Token.response.body.token}}
+
+### W7-25 Rate limit (LAST TEST). In app.js temporarily set windowMs: 60 * 1000 and limit: 5,
+### restart, send this 6 or more times within 1 minute (expect 429 "Too many requests. Please try again later.").
+### Afterwards RESTORE windowMs: 15 * 60 * 1000 and limit: 100, then restart the server.
+GET {{baseUrl}}/students
+Authorization: Bearer {{w7Token.response.body.token}}
+
+
+### ===================== WORKSHEET 7 (DEPLOYED ON RENDER) =====================
+### 1) Replace @renderUrl at the TOP of this file with your real Render URL (no trailing slash).
+### 2) The first request after idle can take 30 to 60 seconds (free plan wakes up).
+### 3) For R4 to return a token, ENABLE_DEMO_TOKEN=true must be set in Render TEMPORARILY.
+###    After the R tests, delete ENABLE_DEMO_TOKEN in Render, redeploy, and send R4 again (expect 404).
+
+### W7-R1 Health check (expect 200)
+GET {{renderUrl}}/health
+
+### W7-R2 Missing JWT (expect 401)
+GET {{renderUrl}}/students
+
+### W7-R3 Invalid JWT (expect 401)
+GET {{renderUrl}}/students
+Authorization: Bearer this-is-an-invalid-token
+
+### W7-R4 Get a token (expect 200 + token while ENABLE_DEMO_TOKEN=true; expect 404 once it is removed)
+# @name renderToken
+POST {{renderUrl}}/auth/demo-token
+
+### W7-R5 Read all students with a valid token (expect 200)
+GET {{renderUrl}}/students
+Authorization: Bearer {{renderToken.response.body.token}}
+
+### W7-R6 Create student (expect 201)
+# @name renderStudent
+POST {{renderUrl}}/students
+Content-Type: application/json
+Authorization: Bearer {{renderToken.response.body.token}}
+
+{
+  "studentId": "2026-{{$randomInt 10000 99999}}",
+  "name": "Render Test Student",
+  "email": "render.{{$timestamp}}@example.com",
+  "course": "BSIT",
+  "year": 4,
+  "section": "BSIT-4A",
+  "contactNumber": "09171234567"
+}
+
+### W7-R7 Read one student (expect 200). Send W7-R6 first.
+GET {{renderUrl}}/students/{{renderStudent.response.body.student._id}}
+Authorization: Bearer {{renderToken.response.body.token}}
+
+### W7-R8 Update student (expect 200, year 3)
+PUT {{renderUrl}}/students/{{renderStudent.response.body.student._id}}
+Content-Type: application/json
+Authorization: Bearer {{renderToken.response.body.token}}
+
+{
+  "studentId": "{{renderStudent.response.body.student.studentId}}",
+  "name": "Render Test Student Updated",
+  "email": "{{renderStudent.response.body.student.email}}",
+  "course": "BSIT",
+  "year": 3,
+  "section": "BSIT-3A",
+  "contactNumber": "09171234567"
+}
+
+### W7-R9 Invalid data (expect 400 "Validation failed")
+POST {{renderUrl}}/students
+Content-Type: application/json
+Authorization: Bearer {{renderToken.response.body.token}}
+
+{
+  "name": "",
+  "email": "not-an-email",
+  "course": "",
+  "year": 10
+}
+
+### W7-R10 Delete student with admin token (expect 200)
+DELETE {{renderUrl}}/students/{{renderStudent.response.body.student._id}}
+Authorization: Bearer {{renderToken.response.body.token}}

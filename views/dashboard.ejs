@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard</title>
+</head>
+<body>
+  <%- include('partials/header') %>
+
+  <h1>Dashboard</h1>
+
+  <% students.forEach(student => { %>
+    <p>Welcome, <%= student.name %></p>
+    <p>Course: <%= student.course %></p>
+    <p>Year Level: <%= student.year %></p>
+    <hr>
+  <% }); %>
+
+  <% if (totalBooks > 0) { %>
+    <p>Total Books: <%= totalBooks %></p>
+  <% } else { %>
+    <p>No records found.</p>
+  <% } %>
+
+  <%- include('partials/footer') %>
+</body>
+</html>

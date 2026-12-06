@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Books</title>
+</head>
+<body>
+  <%- include('partials/header') %>
+
+  <h1>Book List</h1>
+
+  <% if (books.length > 0) { %>
+    <p>There are books registered in the system.</p>
+  <% } else { %>
+    <p>No books found.</p>
+  <% } %>
+
+  <ul>
+    <% books.forEach(book => { %>
+      <li>
+        <%= book.title %> - <%= book.author %> (<%= book.year %>)
+      </li>
+    <% }); %>
+  </ul>
+
+  <%- include('partials/footer') %>
+</body>
+</html>
